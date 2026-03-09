@@ -29,7 +29,11 @@ def train(args):
 def train_worker(world_rank, world_size, nodes_size, args):
     # initialize config.
     config = utility.get_config(args)
-    config.device_id = world_rank if nodes_size == 1 else world_rank % torch.cuda.device_count()
+    if torch.cuda.is_available():
+        config.device_id = world_rank if nodes_size == 1 else world_rank % max(torch.cuda.device_count(), 1)
+    else:
+        # for MPS or CPU we keep a single logical device id
+        config.device_id = 0
     # set environment
     utility.set_environment(config)
     # initialize instances, such as writer, logger and wandb.
@@ -41,7 +45,7 @@ def train_worker(world_rank, world_size, nodes_size, args):
         config.logger.info("Loaded configure file %s: %s" % (config.type, config.id))
 
     # worker communication
-    if world_size > 1:
+    if world_size > 1 and torch.cuda.is_available():
         torch.distributed.init_process_group(
             backend="nccl", init_method="tcp://localhost:23456" if nodes_size == 1 else "env://",
             rank=world_rank, world_size=world_size)
@@ -49,13 +53,13 @@ def train_worker(world_rank, world_size, nodes_size, args):
 
     # model
     net = utility.get_net(config)
-    if world_size > 1:
+    if world_size > 1 and torch.cuda.is_available():
         net = torch.nn.SyncBatchNorm.convert_sync_batchnorm(net)
     net = net.float().to(config.device)
     net.train(True)
     if config.ema and world_rank == 0:
         net_ema = utility.get_net(config)
-        if world_size > 1:
+        if world_size > 1 and torch.cuda.is_available():
             net_ema = torch.nn.SyncBatchNorm.convert_sync_batchnorm(net_ema)
         net_ema = net_ema.float().to(config.device)
         net_ema.eval()
@@ -64,7 +68,7 @@ def train_worker(world_rank, world_size, nodes_size, args):
         net_ema = None
 
     # multi-GPU training
-    if world_size > 1:
+    if world_size > 1 and torch.cuda.is_available():
         net_module = nn.parallel.DistributedDataParallel(net, device_ids=[config.device_id],
                                                          output_device=config.device_id, find_unused_parameters=True)
     else:
@@ -126,7 +130,7 @@ def train_worker(world_rank, world_size, nodes_size, args):
                     utility.forward_backward(config, train_loader, net_module, net, net_ema, criterions, optimizer,
                                              epoch)
 
-                if world_size > 1:
+                if world_size > 1 and torch.cuda.is_available():
                     torch.distributed.barrier()
 
                 # validating
@@ -205,5 +209,5 @@ def train_worker(world_rank, world_size, nodes_size, args):
     except:
         traceback.print_exc()
 
-    if world_size > 1:
+    if world_size > 1 and torch.cuda.is_available():
         torch.distributed.destroy_process_group()
