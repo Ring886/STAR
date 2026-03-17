@@ -1,12 +1,9 @@
 import os
 import cv2
 import copy
-import dlib
 import math
 import argparse
 import numpy as np
-import gradio as gr
-from matplotlib import pyplot as plt
 import torch
 # private package
 from lib import utility
@@ -199,14 +196,13 @@ def draw_pts(img, pts, mode="pts", shift=4, color=(0, 255, 0), radius=1, thickne
     return img_draw
 
 
-def process(input_image):
+def process(input_image, detector, sp, alignment, face_file_path):
     image_draw = copy.deepcopy(input_image)
     dets = detector(input_image, 1)
 
     num_faces = len(dets)
     if num_faces == 0:
-        print("Sorry, there were no faces found in '{}'".format(face_file_path))
-        exit()
+        raise RuntimeError("Sorry, there were no faces found in '{}'".format(face_file_path))
 
     results = []
     for detection in dets:
@@ -232,32 +228,54 @@ def process(input_image):
 
 
 if __name__ == '__main__':
-    # face detector
-    # could be downloaded in this repo: https://github.com/italojs/facial-landmarks-recognition/tree/master
-    predictor_path = '/path/to/shape_predictor_68_face_landmarks.dat'
+    parser = argparse.ArgumentParser(description='Demo inference on one image')
+    parser.add_argument('--predictor_path', type=str, required=True)
+    parser.add_argument('--model_path', type=str, required=True)
+    parser.add_argument('--image_path', type=str, required=True)
+    parser.add_argument('--output_path', type=str, default='')
+    parser.add_argument('--device_ids', type=str, default='0')
+    parser.add_argument('--config_name', type=str, default='alignment')
+    parser.add_argument('--ckpt_dir', type=str, default='./ckpts')
+    parser.add_argument('--data_definition', type=str, default='WFLW')
+    parser.add_argument('--no_show', action='store_true')
+    cli_args = parser.parse_args()
+
+    if not os.path.exists(cli_args.predictor_path):
+        raise FileNotFoundError(cli_args.predictor_path)
+    if not os.path.exists(cli_args.model_path):
+        raise FileNotFoundError(cli_args.model_path)
+    if not os.path.exists(cli_args.image_path):
+        raise FileNotFoundError(cli_args.image_path)
+
+    try:
+        import dlib
+    except ImportError as e:
+        raise SystemExit("dlib is required. Please install dlib first.") from e
+
     detector = dlib.get_frontal_face_detector()
-    sp = dlib.shape_predictor(predictor_path)
+    sp = dlib.shape_predictor(cli_args.predictor_path)
 
-    # facial landmark detector
     args = argparse.Namespace()
-    args.config_name = 'alignment'
-    # could be downloaded here: https://drive.google.com/file/d/1aOx0wYEZUfBndYy_8IYszLPG_D2fhxrT/view
-    model_path = '/path/to/WFLW_STARLoss_NME_4_02_FR_2_32_AUC_0_605.pkl'
-    device_ids = '0'
-    device_ids = list(map(int, device_ids.split(",")))
-    alignment = Alignment(args, model_path, dl_framework="pytorch", device_ids=device_ids)
+    args.config_name = cli_args.config_name
+    args.ckpt_dir = cli_args.ckpt_dir
+    args.data_definition = cli_args.data_definition
+    device_ids = list(map(int, cli_args.device_ids.split(",")))
+    alignment = Alignment(args, cli_args.model_path, dl_framework="pytorch", device_ids=device_ids)
 
-    # image:      input image
-    # image_draw: draw the detected facial landmarks on image
-    # results:    a list of detected facial landmarks
-    face_file_path = '/path/to/face/image/bald_guys.jpg'
+    face_file_path = cli_args.image_path
     image = cv2.imread(face_file_path)
-    image_draw, results = process(image)
+    if image is None:
+        raise RuntimeError("Failed to read image '{}'".format(face_file_path))
+    image_draw, results = process(image, detector, sp, alignment, face_file_path)
 
-    # visualize
+    if cli_args.output_path:
+        cv2.imwrite(cli_args.output_path, image_draw)
+
     img = cv2.cvtColor(image_draw, cv2.COLOR_BGR2RGB)
-    plt.imshow(img)
-    plt.show()
+    if not cli_args.no_show:
+        from matplotlib import pyplot as plt
+        plt.imshow(img)
+        plt.show()
 
     # demo
     # interface = gr.Interface(fn=process, inputs="image", outputs="image")

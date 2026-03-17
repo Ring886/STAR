@@ -238,6 +238,7 @@ def evaluate(args, model_path, metadata_path, device_ids, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluation script")
     parser.add_argument("--config_name", type=str, default="alignment", help="set configure file name")
+    parser.add_argument("--ckpt_dir", type=str, default=None, help="the output directory of checkpoints and logs")
     parser.add_argument("--model_path", type=str, default="./train.pkl", help="the path of model")
     parser.add_argument("--data_definition", type=str, default='WFLW', help="COFW/300W/WFLW")
     parser.add_argument("--metadata_path", type=str, default="", help="the path of metadata")
