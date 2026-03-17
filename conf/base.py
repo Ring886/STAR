@@ -1,6 +1,7 @@
 import uuid
 import logging
 import os.path as osp
+from datetime import datetime
 from argparse import Namespace
 from tensorboardX import SummaryWriter
 
@@ -13,6 +14,7 @@ class Base:
     def __init__(self, config_name, ckpt_dir='./', image_dir='./', annot_dir='./'):
         self.type = config_name
         self.id = str(uuid.uuid4())
+        self.run_time = datetime.now().strftime("%Y%m%d_%H:%M")
         self.note = ""
 
         self.ckpt_dir = ckpt_dir

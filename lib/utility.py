@@ -239,7 +239,12 @@ def forward(config, test_loader, net):
             if config.metrics[k] is not None:
                 list_nmes[k] += metric_nme.test(output[k], labels[k])
 
-    metrics = [[np.mean(nmes), ] + metric_fr_auc.test(nmes) for nmes in list_nmes]
+    metrics = []
+    for k, nmes in enumerate(list_nmes):
+        if config.metrics[k] is None or len(nmes) == 0:
+            metrics.append([])
+            continue
+        metrics.append([np.mean(nmes)] + metric_fr_auc.test(nmes))
 
     return output_pd, metrics
 

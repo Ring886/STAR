@@ -218,11 +218,10 @@ class Alignment(Base):
 
     def get_foldername(self):
         str = ''
-        str += '{}_{}x{}_{}_ep{}_lr{}_bs{}'.format(self.data_definition, self.height, self.width,
-                                                   self.optimizer, self.max_epoch, self.learn_rate, self.batch_size)
+        str += '{}_{}_{}x{}_{}_ep{}_lr{}_bs{}'.format(self.run_time, self.data_definition, self.height, self.width,
+                                                      self.optimizer, self.max_epoch, self.learn_rate, self.batch_size)
         str += '_{}'.format(self.loss_func)
         str += '_{}_{}'.format(self.star_dist, self.star_w) if self.loss_func == 'STARLoss' else ''
         str += '_AAM' if self.use_AAM else ''
         str += '_{}'.format(self.valset[:-4]) if self.valset != 'test.tsv' else ''
-        str += '_{}'.format(self.id)
         return str
