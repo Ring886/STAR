@@ -70,6 +70,26 @@ class ConvBlock(nn.Module):
         return x
 
 
+class SEBlock(nn.Module):
+    def __init__(self, channel, reduction=16):
+        super(SEBlock, self).__init__()
+        self.avg_pool = nn.AdaptiveAvgPool2d(1)
+        # Avoid zero dimension if channel < reduction
+        mid_channel = max(1, channel // reduction)
+        self.fc = nn.Sequential(
+            nn.Linear(channel, mid_channel, bias=False),
+            nn.ReLU(inplace=True),
+            nn.Linear(mid_channel, channel, bias=False),
+            nn.Sigmoid()
+        )
+
+    def forward(self, x):
+        b, c, _, _ = x.size()
+        y = self.avg_pool(x).view(b, c)
+        y = self.fc(y).view(b, c, 1, 1)
+        return x * y.expand_as(x)
+
+
 class ResBlock(nn.Module):
     def __init__(self, inp_dim, out_dim, mid_dim=None):
         super(ResBlock, self).__init__()
@@ -82,6 +102,7 @@ class ResBlock(nn.Module):
         self.conv2 = ConvBlock(mid_dim, mid_dim, 3, relu=False)
         self.bn3 = nn.BatchNorm2d(mid_dim)
         self.conv3 = ConvBlock(mid_dim, out_dim, 1, relu=False)
+        self.se = SEBlock(out_dim)  # 添加 SEBlock 注意力机制
         self.skip_layer = ConvBlock(inp_dim, out_dim, 1, relu=False)
         if inp_dim == out_dim:
             self.need_skip = False
@@ -102,6 +123,7 @@ class ResBlock(nn.Module):
         out = self.bn3(out)
         out = self.relu(out)
         out = self.conv3(out)
+        out = self.se(out)  # 将注意力机制应用在特征上
         out += residual
         return out
 

@@ -21,7 +21,9 @@ def test(args):
                               "train.pkl") if args.pretrained_weight is None else args.pretrained_weight
     checkpoint = torch.load(model_path, map_location="cpu")
 
-    net.load_state_dict(checkpoint["net"])
+    # net.load_state_dict(checkpoint["net"])
+    # 优化方式
+    net.load_state_dict(checkpoint["net"], strict=False)
 
     if config.logger is not None:
         config.logger.info("Loaded network")

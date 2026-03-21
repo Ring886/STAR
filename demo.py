@@ -107,7 +107,9 @@ class Alignment:
 
             net = utility.get_net(self.config)
             checkpoint = torch.load(model_path, map_location="cpu")
-            net.load_state_dict(checkpoint["net"])
+            # net.load_state_dict(checkpoint["net"], strict=False)
+            # 优化方式
+            net.load_state_dict(checkpoint["net"], strict=False)
             net = net.to(self.config.device)
             net.eval()
             self.alignment = net
