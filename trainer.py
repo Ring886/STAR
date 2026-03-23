@@ -86,19 +86,39 @@ def train_worker(world_rank, world_size, nodes_size, args):
             pretrained_weight = args.pretrained_weight
 
         try:
-            checkpoint = torch.load(pretrained_weight)
+            # 优化方式：保留旧代码并注释，修改为兼容 CPU 及忽略优化器异常加载
+            # checkpoint = torch.load(pretrained_weight)
+            # net.load_state_dict(checkpoint["net"], strict=False)
+            # if net_ema is not None:
+            #     net_ema.load_state_dict(checkpoint["net_ema"], strict=False)
+            # if config.logger is not None:
+            #     config.logger.warn("Successed to load pretrain model %s." % pretrained_weight)
+            # start_epoch = checkpoint["epoch"]
+            # optimizer.load_state_dict(checkpoint["optimizer"])
+            # scheduler.load_state_dict(checkpoint["scheduler"])
+            
+            checkpoint = torch.load(pretrained_weight, map_location="cpu")
             net.load_state_dict(checkpoint["net"], strict=False)
             if net_ema is not None:
                 net_ema.load_state_dict(checkpoint["net_ema"], strict=False)
             if config.logger is not None:
                 config.logger.warn("Successed to load pretrain model %s." % pretrained_weight)
-            start_epoch = checkpoint["epoch"]
-            optimizer.load_state_dict(checkpoint["optimizer"])
-            scheduler.load_state_dict(checkpoint["scheduler"])
-        except:
+            
+            try:
+                start_epoch = checkpoint["epoch"]
+                optimizer.load_state_dict(checkpoint["optimizer"])
+                scheduler.load_state_dict(checkpoint["scheduler"])
+                if config.logger is not None:
+                    config.logger.warn("Successed to load optimizer and scheduler states.")
+            except:
+                start_epoch = 0
+                if config.logger is not None:
+                    config.logger.warn("Could not load optimizer/scheduler states (expected if network architecture changed). Starting from epoch 0.")
+                    
+        except Exception as e:
             start_epoch = 0
             if config.logger is not None:
-                config.logger.warn("Failed to load pretrain model %s." % pretrained_weight)
+                config.logger.warn("Failed to load pretrain model %s. Error: %s" % (pretrained_weight, str(e)))
     else:
         start_epoch = 0
 

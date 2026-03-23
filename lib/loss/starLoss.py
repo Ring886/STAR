@@ -65,9 +65,12 @@ class STARLoss(nn.Module):
         xv = Variable(xv)
         yv = Variable(yv)
 
-        if htp.is_cuda:
-            xv = xv.cuda()
-            yv = yv.cuda()
+        # 优化：兼容 Mac MPS 等其他设备，不写死 cuda
+        # if htp.is_cuda:
+        #     xv = xv.cuda()
+        #     yv = yv.cuda()
+        xv = xv.to(htp.device)
+        yv = yv.to(htp.device)
 
         xmean = means[:, :, 0]
         xv_minus_mean = xv.expand(batch_size, num_points, -1, -1) - expand_two_dimensions_at_end(xmean, height,
