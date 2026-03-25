@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader, DistributedSampler
 import torch.optim as optim
 import torch.optim.lr_scheduler as lr_scheduler
 import torch.nn.functional as F
+import torch.nn as nn
 
 # private package
 from conf import *
@@ -21,6 +22,14 @@ from lib.utils import convert_secs2time
 from lib.utils import AverageMeter
 
 torch_ver = torch.__version__.split('.')
+
+def has_se_weights(state_dict):
+    return any(".se." in k for k in state_dict.keys())
+
+def disable_se_modules(net):
+    for m in net.modules():
+        if hasattr(m, "se"):
+            m.se = nn.Identity()
 
 def get_config(args):
     config = None
