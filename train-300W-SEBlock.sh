@@ -4,7 +4,6 @@ python main.py --mode train \
   --image_dir data_img \
   --annot_dir data_annot \
   --device_ids 0 \
-  --pretrained_weight models/300W_STARLoss_NME_2_87.pkl \
   --ckpt_dir ckpts/300W-SEBlock \
   --batch_size 16 \
   --train_num_workers 0 \
